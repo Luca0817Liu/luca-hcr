@@ -1,6 +1,6 @@
 import React from 'react';
 import { Lock, PenTool, Play, Star, Trash2, X } from 'lucide-react';
-import { HELL_LEVELS, MAIN_LEVELS, SPEEDRUN_LEVELS } from '../data/levels';
+import { BETRAY_LEVELS, HELL_LEVELS, MAIN_LEVELS, REVERSE_LEVELS, SPEEDRUN_LEVELS, ZERO_G_LEVELS } from '../data/levels';
 import { LevelDef, SaveData } from '../types/game';
 import { isLevelUnlocked } from '../storage/saveSystem';
 
@@ -118,6 +118,9 @@ export const LevelAtlasDrawer: React.FC<LevelAtlasDrawerProps> = ({
 
         <div className="flex-1 overflow-y-auto p-5 space-y-6">
           {renderSection(`主线关卡（${MAIN_LEVELS.length} 关）`, MAIN_LEVELS, false)}
+          {renderSection(`反套路·倒装跑酷（${REVERSE_LEVELS.length} 关）`, REVERSE_LEVELS, false)}
+          {renderSection(`反套路·骗你没商量（${BETRAY_LEVELS.length} 关）`, BETRAY_LEVELS, false)}
+          {renderSection(`反套路·失重翻车（${ZERO_G_LEVELS.length} 关）`, ZERO_G_LEVELS, false)}
           {renderSection(`炼狱挑战（${HELL_LEVELS.length} 关 · 限命高难）`, HELL_LEVELS, false)}
           {renderSection(`限时逃生（${SPEEDRUN_LEVELS.length} 关 · 倒计时）`, SPEEDRUN_LEVELS, false)}
 

@@ -1,5 +1,7 @@
 import React from 'react';
 import {
+  AlertTriangle,
+  ArrowLeftRight,
   BookOpen,
   Calendar,
   Flame,
@@ -8,6 +10,7 @@ import {
   Palette,
   PenTool,
   Play,
+  RotateCcw,
   Share2,
   Shuffle,
   Sparkles,
@@ -131,7 +134,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 反套路素描大冒险
               </h1>
               <p className="text-sm sm:text-base text-zinc-600 max-w-xl leading-relaxed">
-                六大玩法自由切换：经典闯关、脑洞解谜、AI 竞速、炼狱限命、限时逃生与无限生成无尽高塔，另有每日随机种子关持续更新。
+                九大玩法自由切换：经典、脑洞、竞速、炼狱、限时、无尽，以及反套路倒装跑酷、骗你没商量与失重翻车！
               </p>
 
               {/* Difficulty Toggle */}
@@ -239,6 +242,48 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </div>
                 <p className="text-xs text-emerald-800/90 leading-snug">
                   无限随机生成，越跑越难刷新纪录。
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onStartMode('reverse')}
+                className="sketch-btn bg-indigo-50 rounded-lg p-3.5 text-left flex flex-col gap-1.5 cursor-pointer"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm sm:text-base font-extrabold text-indigo-900 whitespace-nowrap">倒装跑酷</span>
+                  <ArrowLeftRight className="w-4 h-4 text-indigo-700 shrink-0" />
+                </div>
+                <p className="text-xs text-indigo-800/90 leading-snug">
+                  终点在左边？方向键还反了！
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onStartMode('betray')}
+                className="sketch-btn bg-orange-50 rounded-lg p-3.5 text-left flex flex-col gap-1.5 cursor-pointer"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm sm:text-base font-extrabold text-orange-900 whitespace-nowrap">骗你没商量</span>
+                  <AlertTriangle className="w-4 h-4 text-orange-700 shrink-0" />
+                </div>
+                <p className="text-xs text-orange-800/90 leading-snug">
+                  全员撒谎，连终点门都会跑路。
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onStartMode('zero_g')}
+                className="sketch-btn bg-fuchsia-50 rounded-lg p-3.5 text-left flex flex-col gap-1.5 cursor-pointer"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm sm:text-base font-extrabold text-fuchsia-900 whitespace-nowrap">失重翻车</span>
+                  <RotateCcw className="w-4 h-4 text-fuchsia-700 shrink-0" />
+                </div>
+                <p className="text-xs text-fuchsia-800/90 leading-snug">
+                  定时翻转重力，天花板才是路。
                 </p>
               </button>
             </div>

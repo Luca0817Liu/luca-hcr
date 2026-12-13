@@ -220,6 +220,7 @@ export interface GameWorld {
   endlessChunkIdx: number;
   endlessDistance: number;
   endlessRng?: () => number;
+  gravityFlipTimer?: number;
 }
 
 const GRAVITY = 1520;
@@ -388,6 +389,7 @@ export function createGameWorld(
     endlessChunkIdx: 20,
     endlessDistance: 0,
     endlessRng: level.isEndless ? createSeededRng((Date.now() ^ 0x9e3779b9) >>> 0) : undefined,
+    gravityFlipTimer: level.autoFlipGravitySec,
   };
 }
 
@@ -790,6 +792,24 @@ export function stepGameWorld(
   }
   if (world.transitionTimer > 0) {
     world.transitionTimer = Math.max(0, world.transitionTimer - dt);
+  }
+
+  // Zero-G mode: periodically flip gravity with warning toast
+  if (world.level.autoFlipGravitySec && world.gravityFlipTimer !== undefined) {
+    world.gravityFlipTimer -= dt;
+    if (world.gravityFlipTimer <= 0) {
+      world.gravityFlipTimer = world.level.autoFlipGravitySec;
+      world.gravityDir = world.gravityDir === 1 ? -1 : 1;
+      world.player.vy *= 0.2;
+      soundEngine.playWordClick();
+      spawnParticles(world, world.player.x + world.player.w / 2, world.player.y + world.player.h / 2, 16, '#7C3AED', 'chalk', 180);
+      pushToast(
+        world,
+        world.gravityDir === -1 ? '↑ 重力反了！' : '↓ 重力回来了！',
+        world.player.x + world.player.w / 2,
+        world.player.y - 26
+      );
+    }
   }
 
   // Endless mode: track max distance & stream new chunks ahead of camera

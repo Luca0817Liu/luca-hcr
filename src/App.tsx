@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Sparkles, Trophy, X } from 'lucide-react';
-import { ALL_LEVELS, HELL_LEVELS, LEVEL_MAP, MAIN_LEVELS, SPEEDRUN_LEVELS } from './data/levels';
+import { ALL_LEVELS, BETRAY_LEVELS, HELL_LEVELS, LEVEL_MAP, MAIN_LEVELS, REVERSE_LEVELS, SPEEDRUN_LEVELS, ZERO_G_LEVELS } from './data/levels';
 import { SKINS } from './data/skins';
 import {
   DifficultyLevel,
@@ -341,6 +341,18 @@ export default function App() {
           SPEEDRUN_LEVELS.find((l) => isLevelUnlocked(l.id, save) && !save.levelRecords[l.id]?.completed) ||
           SPEEDRUN_LEVELS[0];
         startLevel(nextSpeed.id);
+      } else if (mode === 'reverse') {
+        const nextRev =
+          REVERSE_LEVELS.find((l) => !save.levelRecords[l.id]?.completed) || REVERSE_LEVELS[0];
+        startLevel(nextRev.id);
+      } else if (mode === 'betray') {
+        const nextLie =
+          BETRAY_LEVELS.find((l) => !save.levelRecords[l.id]?.completed) || BETRAY_LEVELS[0];
+        startLevel(nextLie.id);
+      } else if (mode === 'zero_g') {
+        const nextZg =
+          ZERO_G_LEVELS.find((l) => !save.levelRecords[l.id]?.completed) || ZERO_G_LEVELS[0];
+        startLevel(nextZg.id);
       } else if (mode === 'endless') {
         const endlessLvl = createEndlessLevel();
         startLevel(endlessLvl.id, endlessLvl, false);
@@ -615,6 +627,18 @@ export default function App() {
     const speedIdx = SPEEDRUN_LEVELS.findIndex((l) => l.id === currentLevel.id);
     if (speedIdx !== -1 && speedIdx + 1 < SPEEDRUN_LEVELS.length) {
       return SPEEDRUN_LEVELS[speedIdx + 1].id;
+    }
+    const revIdx = REVERSE_LEVELS.findIndex((l) => l.id === currentLevel.id);
+    if (revIdx !== -1 && revIdx + 1 < REVERSE_LEVELS.length) {
+      return REVERSE_LEVELS[revIdx + 1].id;
+    }
+    const lieIdx = BETRAY_LEVELS.findIndex((l) => l.id === currentLevel.id);
+    if (lieIdx !== -1 && lieIdx + 1 < BETRAY_LEVELS.length) {
+      return BETRAY_LEVELS[lieIdx + 1].id;
+    }
+    const zgIdx = ZERO_G_LEVELS.findIndex((l) => l.id === currentLevel.id);
+    if (zgIdx !== -1 && zgIdx + 1 < ZERO_G_LEVELS.length) {
+      return ZERO_G_LEVELS[zgIdx + 1].id;
     }
     return null;
   }, [clearResult?.failed, currentLevel.id, currentLevel.isDailyRandom, currentLevel.isEndless, isPlaytestingEditor]);

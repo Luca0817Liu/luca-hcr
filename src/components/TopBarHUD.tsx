@@ -50,6 +50,12 @@ export const TopBarHUD: React.FC<TopBarHUDProps> = ({
       ? '炼狱挑战'
       : level.mode === 'speedrun'
       ? '限时逃生'
+      : level.mode === 'reverse'
+      ? '倒装跑酷'
+      : level.mode === 'betray'
+      ? '骗你没商量'
+      : level.mode === 'zero_g'
+      ? '失重翻车'
       : '无尽草稿';
 
   const isLowTime = remainingSec !== undefined && remainingSec <= 5;

@@ -1,4 +1,4 @@
-export type GameMode = 'classic' | 'puzzle' | 'race' | 'hell' | 'speedrun' | 'endless';
+export type GameMode = 'classic' | 'puzzle' | 'race' | 'hell' | 'speedrun' | 'endless' | 'reverse' | 'betray' | 'zero_g';
 
 export type DifficultyLevel = 'normal' | 'hard' | 'nightmare';
 
@@ -168,6 +168,7 @@ export interface LevelDef {
   minX?: number;       // Allow walking left of 0 for easter eggs!
   spawn: { x: number; y: number };
   gravityDir?: 1 | -1;
+  autoFlipGravitySec?: number; // Periodically flips gravity automatically
   invertControls?: boolean;
   parTimeSec: number;  // Benchmark time for 3-star rating
   timeLimitSec?: number; // Countdown limit for speedrun mode
