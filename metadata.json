@@ -1,0 +1,6 @@
+{
+  "name": "火柴人脑洞大冒险",
+  "description": "火柴人横版跳跃与茶叶蛋式脑洞解谜融合的素描风单机闯关与AI竞速网页小游戏。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
