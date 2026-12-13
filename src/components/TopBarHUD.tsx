@@ -5,6 +5,10 @@ import { LevelDef } from '../types/game';
 interface TopBarHUDProps {
   level: LevelDef;
   elapsedSec: number;
+  remainingSec?: number;
+  livesLeft?: number;
+  maxLives?: number;
+  endlessDistance?: number;
   collectedCount: number;
   totalCollectibles: number;
   raceRank?: number;
@@ -20,6 +24,10 @@ interface TopBarHUDProps {
 export const TopBarHUD: React.FC<TopBarHUDProps> = ({
   level,
   elapsedSec,
+  remainingSec,
+  livesLeft,
+  maxLives,
+  endlessDistance,
   collectedCount,
   totalCollectibles,
   raceRank,
@@ -32,7 +40,19 @@ export const TopBarHUD: React.FC<TopBarHUDProps> = ({
   onShowHint,
 }) => {
   const modeLabel =
-    level.mode === 'classic' ? '经典闯关' : level.mode === 'puzzle' ? '脑洞解谜' : '竞速比赛';
+    level.mode === 'classic'
+      ? '经典闯关'
+      : level.mode === 'puzzle'
+      ? '脑洞解谜'
+      : level.mode === 'race'
+      ? '竞速比赛'
+      : level.mode === 'hell'
+      ? '炼狱挑战'
+      : level.mode === 'speedrun'
+      ? '限时逃生'
+      : '无尽草稿';
+
+  const isLowTime = remainingSec !== undefined && remainingSec <= 5;
 
   return (
     <>
@@ -102,7 +122,7 @@ export const TopBarHUD: React.FC<TopBarHUDProps> = ({
         </div>
       </header>
 
-      {/* Top-Right Mini Floating Panel: Strictly Level Index, Timer, Collected Count (+ Race Rank when racing) */}
+      {/* Top-Right Mini Floating Panel: Level Index, Timer/Countdown, Collected/Distance (+ Lives / Race Rank) */}
       <div
         className="fixed top-14 right-3 z-20 pointer-events-none select-none bg-[#FAF8F2]/92 border-2 border-zinc-900 rounded-md px-3 py-1.5 shadow-[2px_2px_0px_#18181B]"
         aria-label="关卡状态面板"
@@ -112,13 +132,33 @@ export const TopBarHUD: React.FC<TopBarHUDProps> = ({
           <span className="text-zinc-400" aria-hidden="true">
             |
           </span>
-          <span>{elapsedSec.toFixed(1)}s</span>
+          {remainingSec !== undefined ? (
+            <span className={isLowTime ? 'text-red-600' : 'text-amber-700'}>
+              剩余 {remainingSec.toFixed(1)}s
+            </span>
+          ) : (
+            <span>{elapsedSec.toFixed(1)}s</span>
+          )}
           <span className="text-zinc-400" aria-hidden="true">
             |
           </span>
-          <span>
-            收集 {collectedCount}/{totalCollectibles}
-          </span>
+          {level.isEndless ? (
+            <span className="text-emerald-700">已跑 {Math.floor(endlessDistance ?? 0)}m</span>
+          ) : (
+            <span>
+              收集 {collectedCount}/{totalCollectibles}
+            </span>
+          )}
+          {livesLeft !== undefined && maxLives !== undefined && (
+            <>
+              <span className="text-zinc-400" aria-hidden="true">
+                |
+              </span>
+              <span className={livesLeft <= 1 ? 'text-red-600' : 'text-rose-700'}>
+                生命 {livesLeft}/{maxLives}
+              </span>
+            </>
+          )}
           {raceRank !== undefined && totalRacers !== undefined && (
             <>
               <span className="text-zinc-400" aria-hidden="true">

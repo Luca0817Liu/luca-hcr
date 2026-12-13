@@ -1,5 +1,5 @@
 import { LevelClearResult, LevelDef, SaveData } from '../types/game';
-import { MAIN_LEVELS } from '../data/levels';
+import { HELL_LEVELS, MAIN_LEVELS, SPEEDRUN_LEVELS } from '../data/levels';
 import { SKINS } from '../data/skins';
 
 const STORAGE_KEY = 'stickman_teaegg_save_v1';
@@ -9,6 +9,7 @@ export function createDefaultSave(): SaveData {
     version: 1,
     totalChalks: 0,
     totalStars: 0,
+    endlessBestDistance: 0,
     unlockedLevels: [],
     unlockedSkins: SKINS.filter((s) => s.unlockedByDefault).map((s) => s.id),
     equippedSkinId: 'classic_ink',
@@ -30,6 +31,7 @@ export function createDefaultSave(): SaveData {
     customLevels: [],
     settings: {
       quality: 'high',
+      difficulty: 'normal',
       muted: false,
       bgmVolume: 0.25,
       sfxVolume: 0.45,
@@ -47,6 +49,7 @@ export function loadSaveData(): SaveData {
     return {
       ...defaults,
       ...parsed,
+      endlessBestDistance: typeof parsed.endlessBestDistance === 'number' ? parsed.endlessBestDistance : 0,
       unlockedLevels: Array.isArray(parsed.unlockedLevels) ? parsed.unlockedLevels : defaults.unlockedLevels,
       unlockedSkins: Array.isArray(parsed.unlockedSkins)
         ? Array.from(new Set([...defaults.unlockedSkins, ...parsed.unlockedSkins]))
@@ -98,9 +101,20 @@ export function writeSaveData(data: SaveData): void {
 export function isLevelUnlocked(levelId: string, save: SaveData): boolean {
   const mainIndex = MAIN_LEVELS.findIndex((l) => l.id === levelId);
   if (mainIndex !== -1) {
-    // Main levels: Level 1 is always open; subsequent main levels open when previous is cleared OR unlocked
     if (mainIndex === 0) return true;
     const prevId = MAIN_LEVELS[mainIndex - 1].id;
+    return Boolean(save.levelRecords[prevId]?.completed) || Boolean(save.levelRecords[levelId]?.completed);
+  }
+  const hellIndex = HELL_LEVELS.findIndex((l) => l.id === levelId);
+  if (hellIndex !== -1) {
+    if (hellIndex === 0) return true;
+    const prevId = HELL_LEVELS[hellIndex - 1].id;
+    return Boolean(save.levelRecords[prevId]?.completed) || Boolean(save.levelRecords[levelId]?.completed);
+  }
+  const speedIndex = SPEEDRUN_LEVELS.findIndex((l) => l.id === levelId);
+  if (speedIndex !== -1) {
+    if (speedIndex === 0) return true;
+    const prevId = SPEEDRUN_LEVELS[speedIndex - 1].id;
     return Boolean(save.levelRecords[prevId]?.completed) || Boolean(save.levelRecords[levelId]?.completed);
   }
   return save.unlockedLevels.includes(levelId);

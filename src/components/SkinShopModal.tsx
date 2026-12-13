@@ -22,7 +22,7 @@ export const SkinShopModal: React.FC<SkinShopModalProps> = ({
         <div className="px-6 py-4 border-b-2 border-zinc-900 bg-white flex items-center justify-between">
           <div>
             <h2 className="text-lg font-extrabold text-zinc-900">火柴人皮肤与涂鸦能力库</h2>
-            <p className="text-xs text-zinc-600">通关主线或发现隐藏关即可自动解锁</p>
+            <p className="text-xs text-zinc-600">通关关卡即可自动解锁</p>
           </div>
           <button
             type="button"
@@ -126,7 +126,7 @@ export const SkinShopModal: React.FC<SkinShopModalProps> = ({
 
           {/* Perks Section */}
           <section className="space-y-3">
-            <h3 className="text-xs font-extrabold text-zinc-500">隐藏关专属涂鸦能力</h3>
+            <h3 className="text-xs font-extrabold text-zinc-500">专属涂鸦能力</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {PERK_INFO.map((pk) => {
                 const unlocked = save.unlockedPerks[pk.key];

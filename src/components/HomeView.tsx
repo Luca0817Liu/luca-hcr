@@ -1,31 +1,56 @@
 import React from 'react';
-import { BookOpen, HelpCircle, Palette, PenTool, Play, Share2, Trophy, Sparkles, Volume2, VolumeX } from 'lucide-react';
-import { GameMode, QualityLevel, SaveData } from '../types/game';
+import {
+  BookOpen,
+  Calendar,
+  Flame,
+  HelpCircle,
+  Infinity as InfinityIcon,
+  Palette,
+  PenTool,
+  Play,
+  Share2,
+  Shuffle,
+  Sparkles,
+  Timer,
+  Trophy,
+  Users,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { DifficultyLevel, GameMode, QualityLevel, SaveData } from '../types/game';
 import { ALL_LEVELS } from '../data/levels';
 import { SKINS } from '../data/skins';
 
 interface HomeViewProps {
   save: SaveData;
   onStartMode: (mode: GameMode) => void;
+  onStartDaily: () => void;
+  onStartRandom: () => void;
   onOpenEditor: () => void;
   onOpenShareImport: () => void;
+  onOpenMultiplayer: () => void;
   onOpenAtlas: () => void;
   onOpenSkins: () => void;
   onOpenGuide: () => void;
   onToggleMute: () => void;
   onChangeQuality: (q: QualityLevel) => void;
+  onChangeDifficulty: (d: DifficultyLevel) => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
   save,
   onStartMode,
+  onStartDaily,
+  onStartRandom,
   onOpenEditor,
   onOpenShareImport,
+  onOpenMultiplayer,
   onOpenAtlas,
   onOpenSkins,
   onOpenGuide,
   onToggleMute,
   onChangeQuality,
+  onChangeDifficulty,
 }) => {
   const currentSkin = SKINS.find((s) => s.id === save.equippedSkinId) ?? SKINS[0];
   const completedCount = Object.values(save.levelRecords).filter((r) => r.completed).length;
@@ -95,8 +120,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
           {/* Left Hero Copy & Mode Selector */}
           <div className="lg:col-span-7 flex flex-col justify-between gap-5">
             <div className="space-y-3">
-              <div className="text-xs sm:text-sm font-semibold text-zinc-600 font-mono-tabular">
-                单机素描解谜 · 星星 {save.totalStars} · 粉笔 {save.totalChalks} · 已通关 {completedCount}/{ALL_LEVELS.length}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:text-sm font-semibold text-zinc-600 font-mono-tabular">
+                <span>
+                  星星 {save.totalStars} · 粉笔 {save.totalChalks} · 已通关 {completedCount}/{ALL_LEVELS.length} · 无尽最佳 {save.endlessBestDistance}m
+                </span>
               </div>
               <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-zinc-900 leading-tight text-balance">
                 黑线火柴人的
@@ -104,52 +131,143 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 反套路素描大冒险
               </h1>
               <p className="text-sm sm:text-base text-zinc-600 max-w-xl leading-relaxed">
-                在白纸草稿上自由二段跳、点击修改场景文字改写规则、用橡皮擦抹掉障碍，或与三位 AI 火柴人同台竞速抢占隐藏近道。
+                六大玩法自由切换：经典闯关、脑洞解谜、AI 竞速、炼狱限命、限时逃生与无限生成无尽高塔，另有每日随机种子关持续更新。
               </p>
+
+              {/* Difficulty Toggle */}
+              <div className="flex items-center gap-2 pt-0.5 text-xs font-bold text-zinc-700">
+                <span>机关难度:</span>
+                {(['normal', 'hard', 'nightmare'] as DifficultyLevel[]).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => onChangeDifficulty(d)}
+                    className={`px-2.5 py-1 rounded border text-xs font-bold cursor-pointer transition-colors ${
+                      save.settings.difficulty === d
+                        ? d === 'nightmare'
+                          ? 'bg-red-700 text-white border-red-800'
+                          : 'bg-zinc-900 text-white border-zinc-900'
+                        : 'bg-white text-zinc-700 border-zinc-300 hover:border-zinc-900'
+                    }`}
+                  >
+                    {d === 'normal' ? '普通' : d === 'hard' ? '困难 +24%' : '地狱 +48%'}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {/* Three Core Mode Entry Buttons */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            {/* Six Core Mode Entry Buttons */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <button
                 type="button"
                 onClick={() => onStartMode('classic')}
-                className="sketch-btn bg-white rounded-lg p-4 text-left flex flex-col gap-2 cursor-pointer"
+                className="sketch-btn bg-white rounded-lg p-3.5 text-left flex flex-col gap-1.5 cursor-pointer"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-base font-extrabold text-zinc-900 whitespace-nowrap">经典闯关</span>
+                  <span className="text-sm sm:text-base font-extrabold text-zinc-900 whitespace-nowrap">经典闯关</span>
                   <Play className="w-4 h-4 text-zinc-900 shrink-0" />
                 </div>
                 <p className="text-xs text-zinc-600 leading-snug">
-                  横版跳跃、摆锤齿轮与虚线塌陷板，纯粹流畅跑酷。
+                  横版跳跃、摆锤齿轮与虚线塌陷板。
                 </p>
               </button>
 
               <button
                 type="button"
                 onClick={() => onStartMode('puzzle')}
-                className="sketch-btn bg-amber-50 rounded-lg p-4 text-left flex flex-col gap-2 cursor-pointer"
+                className="sketch-btn bg-amber-50 rounded-lg p-3.5 text-left flex flex-col gap-1.5 cursor-pointer"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-base font-extrabold text-zinc-900 whitespace-nowrap">脑洞解谜</span>
+                  <span className="text-sm sm:text-base font-extrabold text-zinc-900 whitespace-nowrap">脑洞解谜</span>
                   <Sparkles className="w-4 h-4 text-amber-700 shrink-0" />
                 </div>
                 <p className="text-xs text-zinc-700 leading-snug">
-                  改文字、拖橡皮、拆假门，反常识脑洞通关。
+                  改文字、拖橡皮、拆假门反常识通关。
                 </p>
               </button>
 
               <button
                 type="button"
                 onClick={() => onStartMode('race')}
-                className="sketch-btn bg-white rounded-lg p-4 text-left flex flex-col gap-2 cursor-pointer"
+                className="sketch-btn bg-white rounded-lg p-3.5 text-left flex flex-col gap-1.5 cursor-pointer"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-base font-extrabold text-zinc-900 whitespace-nowrap">竞速比赛</span>
+                  <span className="text-sm sm:text-base font-extrabold text-zinc-900 whitespace-nowrap">竞速比赛</span>
                   <Trophy className="w-4 h-4 text-zinc-900 shrink-0" />
                 </div>
                 <p className="text-xs text-zinc-600 leading-snug">
-                  AI 火柴人同场比拼，比拼路线选择与隐藏近道。
+                  多位 AI 同场比拼路线与近道。
                 </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onStartMode('hell')}
+                className="sketch-btn bg-rose-50 rounded-lg p-3.5 text-left flex flex-col gap-1.5 cursor-pointer"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm sm:text-base font-extrabold text-rose-900 whitespace-nowrap">炼狱挑战</span>
+                  <Flame className="w-4 h-4 text-rose-700 shrink-0" />
+                </div>
+                <p className="text-xs text-rose-800/90 leading-snug">
+                  限命高难精密跳台与连环陷阱。
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onStartMode('speedrun')}
+                className="sketch-btn bg-sky-50 rounded-lg p-3.5 text-left flex flex-col gap-1.5 cursor-pointer"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm sm:text-base font-extrabold text-sky-900 whitespace-nowrap">限时逃生</span>
+                  <Timer className="w-4 h-4 text-sky-700 shrink-0" />
+                </div>
+                <p className="text-xs text-sky-800/90 leading-snug">
+                  倒计时归零前冲出燃烧草稿纸。
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onStartMode('endless')}
+                className="sketch-btn bg-emerald-50 rounded-lg p-3.5 text-left flex flex-col gap-1.5 cursor-pointer"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm sm:text-base font-extrabold text-emerald-900 whitespace-nowrap">无尽草稿</span>
+                  <InfinityIcon className="w-4 h-4 text-emerald-700 shrink-0" />
+                </div>
+                <p className="text-xs text-emerald-800/90 leading-snug">
+                  无限随机生成，越跑越难刷新纪录。
+                </p>
+              </button>
+            </div>
+
+            {/* Fresh Daily, Random & Online Multiplayer Row */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onOpenMultiplayer}
+                className="h-9 px-3.5 sketch-btn bg-violet-100 rounded-md text-xs font-extrabold text-violet-950 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <Users className="w-3.5 h-3.5 text-violet-800" />
+                <span>多人联机比赛</span>
+              </button>
+              <button
+                type="button"
+                onClick={onStartDaily}
+                className="h-9 px-3.5 sketch-btn bg-white rounded-md text-xs font-extrabold text-zinc-900 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <Calendar className="w-3.5 h-3.5 text-amber-700" />
+                <span>每日更新挑战</span>
+              </button>
+              <button
+                type="button"
+                onClick={onStartRandom}
+                className="h-9 px-3.5 sketch-btn bg-white rounded-md text-xs font-extrabold text-zinc-900 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <Shuffle className="w-3.5 h-3.5 text-sky-700" />
+                <span>随机生成新关卡</span>
               </button>
             </div>
           </div>

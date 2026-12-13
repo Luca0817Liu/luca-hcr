@@ -2,6 +2,7 @@ import { QualityLevel, SkinDef } from '../types/game';
 import {
   GameWorld,
   isPlatformSolid,
+  RemotePlayerRenderState,
   RuntimeAIRacer,
   RuntimeDoor,
   RuntimeHazard,
@@ -154,6 +155,14 @@ export function renderGameWorld(
   for (const ai of world.aiRacers) {
     if (!isVisible(world.cameraX, viewLogicalW, ai.x, ai.w)) continue;
     renderAIRacer(ctx, ai);
+  }
+
+  // 8.5 Render Online Remote Players
+  if (world.remotePlayers && world.remotePlayers.length > 0) {
+    for (const rp of world.remotePlayers) {
+      if (!isVisible(world.cameraX, viewLogicalW, rp.x, 40)) continue;
+      renderRemotePlayer(ctx, rp);
+    }
   }
 
   // 9. Render Player Stickman
@@ -476,29 +485,9 @@ function renderProp(ctx: CanvasRenderingContext2D, pr: RuntimeProp, world: GameW
     ctx.lineWidth = 2;
     ctx.strokeRect(pr.currX, y, pr.w, h);
   } else if (pr.kind === 'teleporter' || pr.kind === 'secret_portal') {
-    const dist = Math.hypot(world.player.x - pr.currX, world.player.y - pr.currY);
-    let alpha = 1;
-    if (pr.invisibleUntilNear) {
-      alpha = Math.max(0.08, Math.min(1, 1 - (dist - 50) / 160));
-    }
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = pr.kind === 'secret_portal' ? '#D97706' : '#2563EB';
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([5, 4]);
-    ctx.beginPath();
-    ctx.ellipse(pr.currX + pr.w / 2, pr.currY + pr.h / 2, pr.w / 2, pr.h / 2, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // Swirl inside
-    ctx.beginPath();
-    ctx.arc(
-      pr.currX + pr.w / 2,
-      pr.currY + pr.h / 2,
-      10 + Math.sin(world.elapsedSec * 5) * 3,
-      0,
-      Math.PI * 1.6
-    );
-    ctx.stroke();
+    // Completely invisible during gameplay; teleport collision still works
+    ctx.restore();
+    return;
   } else if (pr.kind === 'checkpoint') {
     // Flagpole + waving doodle flag
     ctx.strokeStyle = '#18181B';
@@ -1094,6 +1083,50 @@ function renderAIRacer(ctx: CanvasRenderingContext2D, ai: RuntimeAIRacer) {
   ctx.fillStyle = ai.color;
   ctx.textAlign = 'center';
   ctx.fillText(ai.name, ai.x + ai.w / 2, ai.y - 10);
+  ctx.restore();
+}
+
+function renderRemotePlayer(ctx: CanvasRenderingContext2D, rp: RemotePlayerRenderState) {
+  const w = 22;
+  const h = 44;
+  ctx.save();
+  ctx.globalAlpha = rp.finished ? 0.55 : 0.92;
+  drawStickFigure(
+    ctx,
+    rp.x,
+    rp.y,
+    w,
+    h,
+    rp.facing,
+    rp.vx,
+    rp.vy,
+    rp.grounded,
+    rp.animTime,
+    1,
+    rp.color,
+    rp.color,
+    (rp.accessory as SkinDef['accessory']) || 'headband'
+  );
+  // Floating nickname pill above remote player
+  ctx.font = 'bold 11px sans-serif';
+  const label = rp.finished && rp.finishTimeSec !== null
+    ? `${rp.name} (${rp.finishTimeSec.toFixed(1)}s)`
+    : rp.name;
+  const tw = ctx.measureText(label).width;
+  const bx = rp.x + w / 2 - tw / 2 - 5;
+  const by = rp.y - 26;
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.strokeStyle = rp.color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, tw + 10, 16, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = rp.color;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, rp.x + w / 2, by + 8.5);
   ctx.restore();
 }
 

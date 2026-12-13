@@ -1,6 +1,6 @@
 import React from 'react';
 import { Lock, PenTool, Play, Star, Trash2, X } from 'lucide-react';
-import { EASTER_LEVELS, HIDDEN_LEVELS, MAIN_LEVELS } from '../data/levels';
+import { HELL_LEVELS, MAIN_LEVELS, SPEEDRUN_LEVELS } from '../data/levels';
 import { LevelDef, SaveData } from '../types/game';
 import { isLevelUnlocked } from '../storage/saveSystem';
 
@@ -21,14 +21,20 @@ export const LevelAtlasDrawer: React.FC<LevelAtlasDrawerProps> = ({
   onDeleteCustomLevel,
   onClose,
 }) => {
-  const renderSection = (title: string, levels: LevelDef[], isSecretGroup = false) => (
-    <section className="space-y-2.5">
-      <h3 className="text-xs font-extrabold text-zinc-500 tracking-wide">{title}</h3>
-      <div className="space-y-2">
-        {levels.map((lvl) => {
-          const unlocked = isLevelUnlocked(lvl.id, save);
-          const rec = save.levelRecords[lvl.id];
-          const isCurrent = currentLevelId === lvl.id;
+  const renderSection = (title: string, levels: LevelDef[], isSecretGroup = false) => {
+    const visibleLevels = isSecretGroup ? levels.filter((lvl) => isLevelUnlocked(lvl.id, save)) : levels;
+    if (visibleLevels.length === 0) return null;
+
+    return (
+      <section className="space-y-2.5">
+        <h3 className="text-xs font-extrabold text-zinc-500 tracking-wide">
+          {isSecretGroup ? `${title}（已发现 ${visibleLevels.length} 关）` : title}
+        </h3>
+        <div className="space-y-2">
+          {visibleLevels.map((lvl) => {
+            const unlocked = isLevelUnlocked(lvl.id, save);
+            const rec = save.levelRecords[lvl.id];
+            const isCurrent = currentLevelId === lvl.id;
 
           return (
             <button
@@ -87,9 +93,10 @@ export const LevelAtlasDrawer: React.FC<LevelAtlasDrawerProps> = ({
             </button>
           );
         })}
-      </div>
-    </section>
-  );
+        </div>
+      </section>
+    );
+  };
 
   return (
     <div className="fixed inset-0 z-50 bg-zinc-900/40 backdrop-blur-xs flex justify-end">
@@ -97,7 +104,7 @@ export const LevelAtlasDrawer: React.FC<LevelAtlasDrawerProps> = ({
         <div className="px-5 py-4 border-b-2 border-zinc-900 flex items-center justify-between bg-white">
           <div>
             <h2 className="text-lg font-extrabold text-zinc-900">关卡图鉴</h2>
-            <p className="text-xs text-zinc-500">主线闯关 · 隐藏脑洞关 · 彩蛋与自制关卡</p>
+            <p className="text-xs text-zinc-500">主线闯关 · 炼狱挑战 · 限时逃生 · 自制关卡</p>
           </div>
           <button
             type="button"
@@ -111,8 +118,8 @@ export const LevelAtlasDrawer: React.FC<LevelAtlasDrawerProps> = ({
 
         <div className="flex-1 overflow-y-auto p-5 space-y-6">
           {renderSection(`主线关卡（${MAIN_LEVELS.length} 关）`, MAIN_LEVELS, false)}
-          {renderSection(`隐藏脑洞关卡（${HIDDEN_LEVELS.length} 关 · 特殊条件解锁）`, HIDDEN_LEVELS, true)}
-          {renderSection(`彩蛋小关卡（${EASTER_LEVELS.length} 关 · 藏于主线角落）`, EASTER_LEVELS, true)}
+          {renderSection(`炼狱挑战（${HELL_LEVELS.length} 关 · 限命高难）`, HELL_LEVELS, false)}
+          {renderSection(`限时逃生（${SPEEDRUN_LEVELS.length} 关 · 倒计时）`, SPEEDRUN_LEVELS, false)}
 
           {save.customLevels.length > 0 && (
             <section className="space-y-2.5">

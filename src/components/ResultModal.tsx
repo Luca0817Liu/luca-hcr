@@ -30,39 +30,67 @@ export const ResultModal: React.FC<ResultModalProps> = ({
           <div className="text-xs font-bold text-amber-700">
             {level.indexLabel} · {level.title}
           </div>
-          <h2 className="text-2xl font-extrabold text-zinc-900">过关成功！</h2>
+          <h2 className={`text-2xl font-extrabold ${result.failed ? 'text-red-700' : 'text-zinc-900'}`}>
+            {level.isEndless
+              ? '无尽挑战结束'
+              : result.failed
+              ? result.failReason || '挑战失败'
+              : '过关成功！'}
+          </h2>
 
-          {/* Star Rating */}
-          <div className="flex items-center justify-center gap-3 py-2">
-            {[1, 2, 3].map((idx) => {
-              const earned = idx <= result.starsEarned;
-              return (
-                <Star
-                  key={idx}
-                  className={`w-9 h-9 ${
-                    earned ? 'text-amber-500 fill-amber-400' : 'text-zinc-300 fill-zinc-100'
-                  }`}
-                />
-              );
-            })}
-          </div>
+          {/* Star Rating (hide for failed / endless runs) */}
+          {!result.failed && !level.isEndless && (
+            <div className="flex items-center justify-center gap-3 py-2">
+              {[1, 2, 3].map((idx) => {
+                const earned = idx <= result.starsEarned;
+                return (
+                  <Star
+                    key={idx}
+                    className={`w-9 h-9 ${
+                      earned ? 'text-amber-500 fill-amber-400' : 'text-zinc-300 fill-zinc-100'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Metrics */}
         <div className="bg-white border-2 border-zinc-900 rounded-lg p-4 grid grid-cols-2 gap-3 text-sm font-mono-tabular">
-          <div>
-            <div className="text-xs text-zinc-500 font-sans">通关用时</div>
-            <div className="text-lg font-extrabold text-zinc-900">{result.timeSec.toFixed(2)}s</div>
-          </div>
-          <div>
-            <div className="text-xs text-zinc-500 font-sans">失误次数</div>
-            <div className="text-lg font-extrabold text-zinc-900">
-              {result.deaths} 次
-              {result.deaths === 0 && (
-                <span className="ml-1.5 text-xs font-extrabold text-emerald-700">· 无伤通关</span>
-              )}
-            </div>
-          </div>
+          {level.isEndless ? (
+            <>
+              <div>
+                <div className="text-xs text-zinc-500 font-sans">本次距离</div>
+                <div className="text-lg font-extrabold text-emerald-700">
+                  {result.endlessDistance ?? 0} m
+                  {result.isNewBestDistance && (
+                    <span className="ml-1.5 text-xs text-amber-700">· 新纪录!</span>
+                  )}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-zinc-500 font-sans">坚持用时</div>
+                <div className="text-lg font-extrabold text-zinc-900">{result.timeSec.toFixed(1)}s</div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <div className="text-xs text-zinc-500 font-sans">通关用时</div>
+                <div className="text-lg font-extrabold text-zinc-900">{result.timeSec.toFixed(2)}s</div>
+              </div>
+              <div>
+                <div className="text-xs text-zinc-500 font-sans">失误次数</div>
+                <div className="text-lg font-extrabold text-zinc-900">
+                  {result.deaths} 次
+                  {!result.failed && result.deaths === 0 && (
+                    <span className="ml-1.5 text-xs font-extrabold text-emerald-700">· 无伤通关</span>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
           <div>
             <div className="text-xs text-zinc-500 font-sans">本关收集</div>
             <div className="text-base font-bold text-zinc-900">
@@ -80,19 +108,13 @@ export const ResultModal: React.FC<ResultModalProps> = ({
         </div>
 
         {/* Unlock Notifications */}
-        {(result.newlyUnlockedLevels.length > 0 ||
-          result.newlyUnlockedSkins.length > 0 ||
+        {(result.newlyUnlockedSkins.length > 0 ||
           result.newlyUnlockedPerks.length > 0) && (
           <div className="bg-amber-50 border-2 border-amber-700 rounded-lg p-3.5 space-y-1.5">
             <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-900">
               <Sparkles className="w-4 h-4" />
               <span>解锁新内容！</span>
             </div>
-            {result.newlyUnlockedLevels.map((lvlId) => (
-              <div key={lvlId} className="text-xs font-semibold text-zinc-900">
-                隐藏关卡：{LEVEL_MAP[lvlId]?.title ?? lvlId}（可在图鉴中随时挑战）
-              </div>
-            ))}
             {result.newlyUnlockedSkins.map((skinId) => {
               const sk = SKINS.find((s) => s.id === skinId);
               return (

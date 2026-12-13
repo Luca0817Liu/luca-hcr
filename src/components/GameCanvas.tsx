@@ -7,11 +7,12 @@ import {
   handleCanvasPointerMove,
   handleCanvasPointerUp,
   InputState,
+  RemotePlayerRenderState,
   stepGameWorld,
   WorldCallbacks,
 } from '../engine/physicsEngine';
 import { renderGameWorld } from '../engine/sketchRenderer';
-import { LevelDef, QualityLevel, SkinDef } from '../types/game';
+import { DifficultyLevel, LevelDef, QualityLevel, SkinDef } from '../types/game';
 
 interface GameCanvasProps {
   level: LevelDef;
@@ -20,9 +21,14 @@ interface GameCanvasProps {
   skin: SkinDef;
   perks: { trail: boolean; shield: boolean; speed: boolean; tripleJump: boolean; magnet: boolean };
   quality: QualityLevel;
+  difficulty: DifficultyLevel;
   showTouchMode: 'auto' | 'on' | 'off';
   onHudUpdate: (data: {
     elapsedSec: number;
+    remainingSec?: number;
+    livesLeft?: number;
+    maxLives?: number;
+    endlessDistance?: number;
     collectedCount: number;
     totalCollectibles: number;
     raceRank?: number;
@@ -40,8 +46,29 @@ interface GameCanvasProps {
     totalRacers?: number;
     usedShortcutInRace: boolean;
   }) => void;
+  onLevelFail?: (summary: {
+    reason: string;
+    timeSec: number;
+    deaths: number;
+    chalksCount: number;
+    starsCount: number;
+    endlessDistance?: number;
+  }) => void;
   onTogglePause: () => void;
   onQuickRestart: () => void;
+  isMultiplayer?: boolean;
+  freezeMovement?: boolean;
+  remotePlayersRef?: React.MutableRefObject<RemotePlayerRenderState[]>;
+  onLocalStateSync?: (state: {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    facing: 1 | -1;
+    grounded: boolean;
+    animTime: number;
+    deaths: number;
+  }) => void;
 }
 
 export const GameCanvas: React.FC<GameCanvasProps> = ({
@@ -51,13 +78,19 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   skin,
   perks,
   quality,
+  difficulty,
   showTouchMode,
   onHudUpdate,
   onUnlockHiddenLevel,
   onEnterSecretLevel,
   onLevelComplete,
+  onLevelFail,
   onTogglePause,
   onQuickRestart,
+  isMultiplayer = false,
+  freezeMovement = false,
+  remotePlayersRef,
+  onLocalStateSync,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -92,11 +125,13 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     onUnlockHiddenLevel,
     onEnterSecretLevel,
     onLevelComplete,
+    onLevelFail,
   });
   callbacksRef.current = {
     onUnlockHiddenLevel,
     onEnterSecretLevel,
     onLevelComplete,
+    onLevelFail,
   };
 
   const pausedRef = useRef(paused);
@@ -105,6 +140,12 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   skinRef.current = skin;
   const qualityRef = useRef(quality);
   qualityRef.current = quality;
+  const isMpRef = useRef(isMultiplayer);
+  isMpRef.current = isMultiplayer;
+  const freezeRef = useRef(freezeMovement);
+  freezeRef.current = freezeMovement;
+  const onLocalSyncRef = useRef(onLocalStateSync);
+  onLocalSyncRef.current = onLocalStateSync;
 
   useEffect(() => {
     const hasTouch =
@@ -115,12 +156,20 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
   // Initialize new GameWorld when level or runKey changes
   useEffect(() => {
-    worldRef.current = createGameWorld(level, perks);
+    worldRef.current = createGameWorld(level, perks, difficulty);
+    if (isMpRef.current) {
+      // Remove AI racers during real online multiplayer races
+      worldRef.current.aiRacers = [];
+    }
     keysRef.current = { left: false, right: false, jump: false };
     pendingInputRef.current = { jumpJustPressed: false, interactJustPressed: false, dashJustPressed: false };
     touchMoveRef.current = { left: false, right: false };
     onHudUpdate({
       elapsedSec: 0,
+      remainingSec: level.timeLimitSec,
+      livesLeft: level.maxLives,
+      maxLives: level.maxLives,
+      endlessDistance: level.isEndless ? 0 : undefined,
       collectedCount: 0,
       totalCollectibles: level.collectibles.length,
       raceRank: level.mode === 'race' ? 1 : undefined,
@@ -202,6 +251,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     let lastTs = performance.now();
     let accumulator = 0;
     let hudSyncTimer = 0;
+    let mpSyncTimer = 0;
     const FIXED_DT = 1 / 60;
 
     const tick = (now: number) => {
@@ -210,17 +260,39 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
       const world = worldRef.current;
       if (world) {
+        // Interpolate remote online players smoothly every frame
+        if (isMpRef.current && remotePlayersRef) {
+          const incoming = remotePlayersRef.current;
+          for (const rp of incoming) {
+            rp.x += (rp.targetX - rp.x) * Math.min(1, frameDt * 18);
+            rp.y += (rp.targetY - rp.y) * Math.min(1, frameDt * 18);
+          }
+          world.remotePlayers = incoming;
+        } else if (world.remotePlayers.length > 0) {
+          world.remotePlayers = [];
+        }
+
         if (!pausedRef.current) {
           accumulator += frameDt;
           while (accumulator >= FIXED_DT) {
-            const input: InputState = {
-              left: keysRef.current.left || touchMoveRef.current.left,
-              right: keysRef.current.right || touchMoveRef.current.right,
-              jumpPressed: keysRef.current.jump,
-              jumpJustPressed: pendingInputRef.current.jumpJustPressed,
-              interactJustPressed: pendingInputRef.current.interactJustPressed,
-              dashJustPressed: pendingInputRef.current.dashJustPressed,
-            };
+            const frozen = freezeRef.current;
+            const input: InputState = frozen
+              ? {
+                  left: false,
+                  right: false,
+                  jumpPressed: false,
+                  jumpJustPressed: false,
+                  interactJustPressed: false,
+                  dashJustPressed: false,
+                }
+              : {
+                  left: keysRef.current.left || touchMoveRef.current.left,
+                  right: keysRef.current.right || touchMoveRef.current.right,
+                  jumpPressed: keysRef.current.jump,
+                  jumpJustPressed: pendingInputRef.current.jumpJustPressed,
+                  interactJustPressed: pendingInputRef.current.interactJustPressed,
+                  dashJustPressed: pendingInputRef.current.dashJustPressed,
+                };
             pendingInputRef.current.jumpJustPressed = false;
             pendingInputRef.current.interactJustPressed = false;
             pendingInputRef.current.dashJustPressed = false;
@@ -235,17 +307,44 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
             accumulator -= FIXED_DT;
           }
 
+          if (isMpRef.current && onLocalSyncRef.current) {
+            mpSyncTimer += frameDt;
+            if (mpSyncTimer >= 0.05) {
+              mpSyncTimer = 0;
+              const p = world.player;
+              onLocalSyncRef.current({
+                x: Math.round(p.x * 10) / 10,
+                y: Math.round(p.y * 10) / 10,
+                vx: Math.round(p.vx * 10) / 10,
+                vy: Math.round(p.vy * 10) / 10,
+                facing: p.facing,
+                grounded: p.grounded,
+                animTime: Math.round(p.animTime * 100) / 100,
+                deaths: world.deaths,
+              });
+            }
+          }
+
           hudSyncTimer += frameDt;
           if (hudSyncTimer >= 0.08) {
             hudSyncTimer = 0;
             const collectedCount = world.collectibles.filter((c) => c.collected).length;
+            const isRaceOrMp = world.level.mode === 'race' || isMpRef.current;
+            const totalRacers = isMpRef.current
+              ? world.remotePlayers.length + 1
+              : world.level.mode === 'race'
+                ? world.aiRacers.length + 1
+                : undefined;
             onHudUpdate({
               elapsedSec: world.elapsedSec,
+              remainingSec: world.remainingSec,
+              livesLeft: world.livesLeft,
+              maxLives: world.level.maxLives,
+              endlessDistance: world.level.isEndless ? world.endlessDistance : undefined,
               collectedCount,
               totalCollectibles: world.collectibles.length,
-              raceRank: world.level.mode === 'race' ? computePlayerRaceRank(world) : undefined,
-              totalRacers:
-                world.level.mode === 'race' ? world.aiRacers.length + 1 : undefined,
+              raceRank: isRaceOrMp ? computePlayerRaceRank(world) : undefined,
+              totalRacers,
             });
           }
         }

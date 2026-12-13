@@ -1,10 +1,12 @@
-export type GameMode = 'classic' | 'puzzle' | 'race';
+export type GameMode = 'classic' | 'puzzle' | 'race' | 'hell' | 'speedrun' | 'endless';
+
+export type DifficultyLevel = 'normal' | 'hard' | 'nightmare';
 
 export type ScreenView = 'HOME' | 'PLAYING' | 'EDITOR';
 
 export type QualityLevel = 'high' | 'medium' | 'low';
 
-export type LevelCategory = 'main' | 'hidden' | 'easter';
+export type LevelCategory = 'main' | 'hell' | 'speedrun' | 'hidden' | 'easter';
 
 export type PlatformKind =
   | 'solid'         // Standard black hand-drawn solid platform
@@ -168,6 +170,10 @@ export interface LevelDef {
   gravityDir?: 1 | -1;
   invertControls?: boolean;
   parTimeSec: number;  // Benchmark time for 3-star rating
+  timeLimitSec?: number; // Countdown limit for speedrun mode
+  maxLives?: number;     // Life limit for hell mode (e.g. 3 hearts)
+  isEndless?: boolean;   // Procedurally streaming endless tower/runner
+  isDailyRandom?: boolean;
   unlockConditionDesc: string;
   hintText: string;    // Subtle non-spoilery tip available in pause/guide
   platforms: PlatformDef[];
@@ -208,6 +214,8 @@ export interface SaveData {
   version: number;
   totalChalks: number;
   totalStars: number;
+  endlessBestDistance: number;
+  dailyCompletedDate?: string;
   unlockedLevels: string[]; // Hidden/easter levels unlocked
   unlockedSkins: string[];
   equippedSkinId: string;
@@ -229,6 +237,7 @@ export interface SaveData {
   customLevels: LevelDef[];
   settings: {
     quality: QualityLevel;
+    difficulty: DifficultyLevel;
     muted: boolean;
     bgmVolume: number;
     sfxVolume: number;
@@ -245,6 +254,10 @@ export interface LevelClearResult {
   starsCollectedInLevel: number;
   raceRank?: number;
   totalRacers?: number;
+  failed?: boolean;
+  failReason?: string;
+  endlessDistance?: number;
+  isNewBestDistance?: boolean;
   newlyUnlockedLevels: string[];
   newlyUnlockedSkins: string[];
   newlyUnlockedPerks: string[];

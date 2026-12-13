@@ -50,11 +50,14 @@ class SoundEngine {
     this.currentBgmMode = mode;
     this.stepIdx = 0;
 
-    // Puzzle/Classic: gentle relaxing plucked notes; Race: upbeat crisp tempo
+    // Puzzle/Classic: gentle relaxing; Race/Speedrun: upbeat crisp; Hell/Endless: tense driving tempo
     const puzzleNotes = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 293.66, 349.23, 440.0, 349.23];
     const raceNotes = [329.63, 392.0, 440.0, 523.25, 440.0, 523.25, 587.33, 659.25];
-    const intervalMs = mode === 'race' ? 230 : 420;
-    const notes = mode === 'race' ? raceNotes : puzzleNotes;
+    const hellNotes = [220.0, 261.63, 246.94, 329.63, 220.0, 293.66, 261.63, 196.0];
+    const isFast = mode === 'race' || mode === 'speedrun' || mode === 'endless';
+    const isHell = mode === 'hell';
+    const intervalMs = isHell ? 190 : mode === 'speedrun' ? 200 : isFast ? 230 : 420;
+    const notes = isHell ? hellNotes : isFast ? raceNotes : puzzleNotes;
 
     this.bgmTimer = window.setInterval(() => {
       if (this.muted || this.bgmVolume <= 0.01) return;
@@ -68,13 +71,13 @@ class SoundEngine {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
-      osc.type = mode === 'race' ? 'triangle' : 'sine';
+      osc.type = isHell ? 'sawtooth' : isFast ? 'triangle' : 'sine';
       osc.frequency.setValueAtTime(freq, now);
 
-      const peak = this.bgmVolume * (mode === 'race' ? 0.16 : 0.12);
+      const peak = this.bgmVolume * (isHell ? 0.08 : isFast ? 0.16 : 0.12);
       gain.gain.setValueAtTime(0.0001, now);
       gain.gain.exponentialRampToValueAtTime(Math.max(0.001, peak), now + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + (mode === 'race' ? 0.19 : 0.36));
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + (isHell ? 0.16 : isFast ? 0.19 : 0.36));
 
       osc.connect(gain);
       gain.connect(ctx.destination);

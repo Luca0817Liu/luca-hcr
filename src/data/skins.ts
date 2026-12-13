@@ -63,7 +63,7 @@ export const SKINS: SkinDef[] = [
     strokeColor: '#78350F',
     secondaryColor: '#F472B6',
     accessory: 'cat_ears',
-    unlockHint: '找到彩蛋 3「猫咪涂鸦基地」解锁',
+    unlockHint: '达成特殊条件后解锁',
   },
   {
     id: 'cyber_grid',
@@ -82,7 +82,7 @@ export const SKINS: SkinDef[] = [
     secondaryColor: '#EA580C',
     accessory: 'halo',
     isRainbow: true,
-    unlockHint: '通关隐藏关 II「文字反转秘境」解锁',
+    unlockHint: '达成特殊条件后解锁',
   },
   {
     id: 'rainbow_chalk',
@@ -92,7 +92,7 @@ export const SKINS: SkinDef[] = [
     secondaryColor: '#F59E0B',
     accessory: 'crown',
     isRainbow: true,
-    unlockHint: '通关隐藏关 V「终极脑洞关」解锁',
+    unlockHint: '达成特殊条件后解锁',
   },
 ];
 
@@ -101,25 +101,25 @@ export const PERK_INFO = [
     key: 'trail' as const,
     name: '线条拖尾特效',
     desc: '移动与跳跃时在白纸上留下柔和手绘墨迹残影。',
-    unlockHint: '通关隐藏关 I「夹层草稿关」自动解锁',
+    unlockHint: '达成特殊条件后自动解锁',
   },
   {
     key: 'shield' as const,
     name: '开局护盾',
     desc: '每关开局自带涂鸦气泡盾，可抵挡 1 次陷阱或尖刺失误。',
-    unlockHint: '通关隐藏关 III「陷阱试炼场」自动解锁',
+    unlockHint: '达成特殊条件后自动解锁',
   },
   {
     key: 'speed' as const,
     name: '竞速加速效果',
     desc: '在竞速比赛模式中获得 +12% 奔跑速度加成。',
-    unlockHint: '通关隐藏关 IV「竞速捷径赛道」自动解锁',
+    unlockHint: '达成特殊条件后自动解锁',
   },
   {
     key: 'tripleJump' as const,
     name: '三段滞空跳',
     desc: '允许在空中额外起跳一次（共三段跳），轻松挽救失误。',
-    unlockHint: '通关隐藏关 VI「失重气球浮空城」自动解锁',
+    unlockHint: '达成特殊条件后自动解锁',
   },
   {
     key: 'magnet' as const,

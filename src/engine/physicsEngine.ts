@@ -1,6 +1,7 @@
 import {
   AIRacerConfig,
   CollectibleDef,
+  DifficultyLevel,
   DoorDef,
   HazardDef,
   LevelDef,
@@ -9,6 +10,7 @@ import {
   TextPlaqueDef,
 } from '../types/game';
 import { soundEngine } from '../audio/soundEngine';
+import { createSeededRng, generateChunk } from './proceduralGenerator';
 
 export interface Particle {
   x: number;
@@ -143,6 +145,32 @@ export interface WorldCallbacks {
     totalRacers?: number;
     usedShortcutInRace: boolean;
   }) => void;
+  onLevelFail?: (summary: {
+    reason: string;
+    timeSec: number;
+    deaths: number;
+    chalksCount: number;
+    starsCount: number;
+    endlessDistance?: number;
+  }) => void;
+}
+
+export interface RemotePlayerRenderState {
+  id: string;
+  name: string;
+  color: string;
+  accessory: string;
+  x: number;
+  y: number;
+  targetX: number;
+  targetY: number;
+  vx: number;
+  vy: number;
+  facing: 1 | -1;
+  grounded: boolean;
+  animTime: number;
+  finished: boolean;
+  finishTimeSec: number | null;
 }
 
 export interface GameWorld {
@@ -162,6 +190,7 @@ export interface GameWorld {
   door: RuntimeDoor;
   fakeDoors: RuntimeDoor[];
   aiRacers: RuntimeAIRacer[];
+  remotePlayers: RemotePlayerRenderState[];
   particles: Particle[];
   toasts: FloatingToast[];
   dodgedTrapIds: Set<string>;
@@ -181,6 +210,16 @@ export interface GameWorld {
   hasShieldPerk: boolean;
   hasTripleJumpPerk: boolean;
   hasMagnetPerk: boolean;
+  difficulty: DifficultyLevel;
+  difficultyMult: number;
+  livesLeft?: number;
+  remainingSec?: number;
+  failed: boolean;
+  endlessFrontierX: number;
+  endlessLastY: number;
+  endlessChunkIdx: number;
+  endlessDistance: number;
+  endlessRng?: () => number;
 }
 
 const GRAVITY = 1520;
@@ -192,7 +231,8 @@ const DASH_SPEED = 740;
 
 export function createGameWorld(
   level: LevelDef,
-  perks: { trail: boolean; shield: boolean; speed: boolean; tripleJump?: boolean; magnet?: boolean }
+  perks: { trail: boolean; shield: boolean; speed: boolean; tripleJump?: boolean; magnet?: boolean },
+  difficulty: DifficultyLevel = 'normal'
 ): GameWorld {
   const platforms: RuntimePlatform[] = level.platforms.map((p, idx) => ({
     ...p,
@@ -316,6 +356,7 @@ export function createGameWorld(
     door,
     fakeDoors,
     aiRacers,
+    remotePlayers: [],
     particles: [],
     toasts: [],
     dodgedTrapIds: new Set<string>(),
@@ -335,6 +376,18 @@ export function createGameWorld(
     hasShieldPerk: perks.shield,
     hasTripleJumpPerk: Boolean(perks.tripleJump),
     hasMagnetPerk: Boolean(perks.magnet),
+    difficulty,
+    difficultyMult: difficulty === 'nightmare' ? 1.48 : difficulty === 'hard' ? 1.24 : 1.0,
+    livesLeft: level.maxLives,
+    remainingSec: level.timeLimitSec,
+    failed: false,
+    endlessFrontierX: level.isEndless
+      ? Math.max(...platforms.map((p) => p.x + p.w), 460)
+      : level.worldWidth,
+    endlessLastY: level.isEndless && platforms.length > 0 ? platforms[platforms.length - 1].y : 540,
+    endlessChunkIdx: 20,
+    endlessDistance: 0,
+    endlessRng: level.isEndless ? createSeededRng((Date.now() ^ 0x9e3779b9) >>> 0) : undefined,
   };
 }
 
@@ -445,7 +498,7 @@ export function activatePlaque(
       plaque.activated = true;
       if (plaque.hiddenLevelId) {
         callbacks.onUnlockHiddenLevel(plaque.hiddenLevelId, '触发隐藏文字机关！');
-        pushToast(world, '已解锁隐藏秘境！', plaque.x + 70, plaque.y - 16);
+        pushToast(world, '规则已改变', plaque.x + 70, plaque.y - 16);
       }
       break;
     case 'erase_word':
@@ -588,9 +641,39 @@ export function handleCanvasPointerUp(world: GameWorld) {
   }
 }
 
-function respawnPlayer(world: GameWorld) {
+function triggerFail(world: GameWorld, reason: string, callbacks?: WorldCallbacks) {
+  if (world.failed || world.completed) return;
+  world.failed = true;
+  soundEngine.playTrapSnap();
+  spawnParticles(world, world.player.x + 12, world.player.y + 24, 24, '#DC2626', 'line', 240);
+  callbacks?.onLevelFail?.({
+    reason,
+    timeSec: world.elapsedSec,
+    deaths: world.deaths,
+    chalksCount: world.collectibles.filter((c) => c.collected && c.kind === 'chalk').length,
+    starsCount: world.collectibles.filter((c) => c.collected && c.kind === 'star').length,
+    endlessDistance: world.level.isEndless ? Math.max(0, Math.floor(world.endlessDistance)) : undefined,
+  });
+}
+
+function respawnPlayer(world: GameWorld, callbacks?: WorldCallbacks) {
   world.deaths += 1;
   world.dodgedTrapIds.clear(); // Reset consecutive trap dodge streak on death
+
+  if (world.level.isEndless) {
+    triggerFail(world, '跌落或触碰陷阱，无尽挑战结束！', callbacks);
+    return;
+  }
+
+  if (world.livesLeft !== undefined) {
+    world.livesLeft = Math.max(0, world.livesLeft - 1);
+    if (world.livesLeft <= 0) {
+      triggerFail(world, '生命耗尽！挑战失败', callbacks);
+      return;
+    }
+    pushToast(world, `剩余生命 ${world.livesLeft}`, world.activeCheckpoint.x + 12, world.activeCheckpoint.y - 18);
+  }
+
   soundEngine.playTrapSnap();
   spawnParticles(world, world.player.x + 12, world.player.y + 24, 18, '#18181B', 'line', 220);
 
@@ -614,7 +697,7 @@ function respawnPlayer(world: GameWorld) {
   }
 }
 
-function hurtPlayer(world: GameWorld) {
+function hurtPlayer(world: GameWorld, callbacks?: WorldCallbacks) {
   if (world.player.invulnTimer > 0) return;
   if (world.player.shieldActive) {
     world.player.shieldActive = false;
@@ -625,7 +708,7 @@ function hurtPlayer(world: GameWorld) {
     pushToast(world, '护盾抵挡！', world.player.x + 12, world.player.y - 12);
     return;
   }
-  respawnPlayer(world);
+  respawnPlayer(world, callbacks);
 }
 
 function getSolidSurfaces(world: GameWorld): Array<{
@@ -691,16 +774,101 @@ export function stepGameWorld(
   callbacks: WorldCallbacks,
   viewportLogicalW: number
 ) {
-  if (world.completed) {
-    // Still animate celebration particles
+  if (world.completed || world.failed) {
+    // Still animate celebration/fail particles
     updateParticles(world, dt);
     return;
   }
 
   world.elapsedSec += dt;
+  if (world.remainingSec !== undefined) {
+    world.remainingSec = Math.max(0, world.remainingSec - dt);
+    if (world.remainingSec <= 0) {
+      triggerFail(world, '倒计时归零！草稿纸已燃尽', callbacks);
+      return;
+    }
+  }
   if (world.transitionTimer > 0) {
     world.transitionTimer = Math.max(0, world.transitionTimer - dt);
   }
+
+  // Endless mode: track max distance & stream new chunks ahead of camera
+  if (world.level.isEndless && world.endlessRng) {
+    const distMeters = Math.max(0, (world.player.x - world.level.spawn.x) / 18);
+    if (distMeters > world.endlessDistance) {
+      world.endlessDistance = distMeters;
+    }
+    while (world.endlessFrontierX < world.player.x + viewportLogicalW + 900) {
+      const tier = Math.min(4, Math.floor(world.endlessDistance / 120));
+      const ch = generateChunk(
+        world.endlessFrontierX,
+        world.endlessLastY,
+        world.endlessChunkIdx++,
+        world.endlessRng,
+        tier
+      );
+      for (const p of ch.platforms) {
+        world.platforms.push({
+          ...p,
+          currX: p.x,
+          currY: p.y,
+          prevX: p.x,
+          prevY: p.y,
+          phase: world.endlessChunkIdx * 0.6,
+          state: 'active',
+          timer: 0,
+        });
+      }
+      for (const hz of ch.hazards) {
+        world.hazards.push({
+          ...hz,
+          currX: hz.x,
+          currY: hz.y,
+          angle: 0,
+          phase: world.endlessChunkIdx * 0.8,
+          fallState: 'idle',
+          fallVy: 0,
+          erased: false,
+        });
+      }
+      for (const pr of ch.props) {
+        world.props.push({
+          ...pr,
+          currX: pr.x,
+          currY: pr.y,
+          vx: 0,
+          vy: 0,
+          active: false,
+          isDragging: false,
+          consumed: false,
+        });
+      }
+      for (const c of ch.collectibles) {
+        world.collectibles.push({
+          ...c,
+          currX: c.x,
+          currY: c.y,
+          vy: 0,
+          collected: false,
+          bobPhase: world.endlessChunkIdx * 0.9,
+        });
+      }
+      world.endlessFrontierX = ch.nextX;
+      world.endlessLastY = ch.lastY;
+      world.level.worldWidth = world.endlessFrontierX + 500;
+    }
+    // Cull far-behind entities to keep endless mode silky smooth
+    const cullX = world.cameraX - 900;
+    if (world.platforms.length > 48) {
+      world.platforms = world.platforms.filter((p) => p.x + p.w > cullX);
+      world.hazards = world.hazards.filter((h) => h.x + h.w > cullX);
+      world.props = world.props.filter((pr) => pr.currX + pr.w > cullX);
+      world.collectibles = world.collectibles.filter((c) => !c.collected && c.x > cullX);
+    }
+  }
+
+  const diffSpeedMult =
+    world.difficultyMult * (world.level.isEndless ? 1 + Math.min(0.45, world.endlessDistance / 900) : 1);
 
   // 1. Update platforms (moving & crumbling timers)
   for (const p of world.platforms) {
@@ -708,7 +876,7 @@ export function stepGameWorld(
     p.prevY = p.currY;
 
     if (p.kind === 'moving' && p.state === 'active') {
-      p.phase += dt * (p.moveSpeed ?? 1.5);
+      p.phase += dt * (p.moveSpeed ?? 1.5) * diffSpeedMult;
       const offset = (Math.sin(p.phase) * 0.5 + 0.5) * (p.moveRange ?? 140);
       if (p.moveAxis === 'y') {
         p.currY = p.y - offset;
@@ -737,7 +905,7 @@ export function stepGameWorld(
   for (const hz of world.hazards) {
     if (hz.erased) continue;
     if (hz.kind === 'pendulum') {
-      hz.phase += dt * (hz.swingSpeed ?? 2.0);
+      hz.phase += dt * (hz.swingSpeed ?? 2.0) * diffSpeedMult;
       const ang = Math.sin(hz.phase) * (hz.swingAngle ?? 0.7);
       hz.angle = ang;
       const px = hz.pivotX ?? hz.x;
@@ -746,7 +914,7 @@ export function stepGameWorld(
       hz.currX = px + Math.sin(ang) * len - hz.w / 2;
       hz.currY = py + Math.cos(ang) * len - hz.h / 2;
     } else if (hz.kind === 'gear') {
-      hz.angle += dt * (hz.spinSpeed ?? 2.2);
+      hz.angle += dt * (hz.spinSpeed ?? 2.2) * diffSpeedMult;
     } else if (hz.kind === 'falling_block') {
       if (hz.fallState === 'idle') {
         if (
@@ -1065,7 +1233,7 @@ export function stepGameWorld(
 
   // Void fall check
   if (pl.y > world.level.worldHeight + 90 || pl.y < -220) {
-    respawnPlayer(world);
+    respawnPlayer(world, callbacks);
     return;
   }
 
@@ -1138,7 +1306,7 @@ export function stepGameWorld(
           Math.abs(p.currY - pr.currY) < 90
       );
       if (!blocked && aabbOverlap(pl.x, pl.y, pl.w, pl.h, pr.currX, pr.currY, pr.w, pr.h)) {
-        callbacks.onUnlockHiddenLevel(pr.targetLevelId, `发现秘密入口：${pr.label || '神秘草稿'}！`);
+        callbacks.onUnlockHiddenLevel(pr.targetLevelId, '已切换至新草稿页面');
         callbacks.onEnterSecretLevel(pr.targetLevelId);
         return;
       }
@@ -1149,7 +1317,7 @@ export function stepGameWorld(
               p.state = 'erased';
               soundEngine.playEraseSand();
               spawnParticles(world, p.currX + p.w / 2, p.currY + p.h / 2, 22, '#D97706', 'chalk', 180);
-              pushToast(world, '裂缝碎开了！', p.currX, p.currY);
+              pushToast(world, '墙体碎开了', p.currX, p.currY);
             }
           }
         }
@@ -1249,7 +1417,7 @@ export function stepGameWorld(
           hz.h - 6
         )
       ) {
-        hurtPlayer(world);
+        hurtPlayer(world, callbacks);
         return;
       }
     }
@@ -1284,7 +1452,7 @@ export function stepGameWorld(
       fd.prankTimer -= dt;
       // If player walks directly into sprung fake door spikes
       if (aabbOverlap(pl.x + 4, pl.y + 4, pl.w - 8, pl.h - 8, fd.currX + 6, fd.currY + 40, fd.w - 12, fd.h - 40)) {
-        hurtPlayer(world);
+        hurtPlayer(world, callbacks);
         return;
       }
     }
@@ -1356,7 +1524,7 @@ function stepAIRacers(
     }
 
     ai.animTime += dt * 10;
-    const speed = BASE_RUN_SPEED * ai.speedMultiplier;
+    const speed = BASE_RUN_SPEED * ai.speedMultiplier * (world.difficulty === 'nightmare' ? 1.18 : world.difficulty === 'hard' ? 1.09 : 1.0);
     ai.vx = speed;
     ai.facing = 1;
 
@@ -1447,6 +1615,14 @@ function updateParticles(world: GameWorld, dt: number) {
 
 export function computePlayerRaceRank(world: GameWorld): number {
   let rank = 1;
+  if (world.remotePlayers && world.remotePlayers.length > 0) {
+    for (const rp of world.remotePlayers) {
+      if (rp.finished || rp.x > world.player.x) {
+        rank++;
+      }
+    }
+    return rank;
+  }
   for (const ai of world.aiRacers) {
     if (ai.finished || ai.x > world.player.x) {
       rank++;
