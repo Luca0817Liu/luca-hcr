@@ -1161,6 +1161,18 @@ export function stepGameWorld(
 
   for (const s of solids) {
     if (s.kind === 'oneway' || s.kind === 'box') continue;
+    if (s.refPlatform?.kind === 'bounce') {
+      if (aabbOverlap(pl.x, pl.y, pl.w, pl.h, s.x, s.y - 2, s.w, s.h + 2)) {
+        const rp = s.refPlatform;
+        pl.y = world.gravityDir === 1 ? s.y - pl.h : s.y + s.h;
+        pl.vy = -Math.abs(rp.bounceVy ?? 780) * world.gravityDir;
+        pl.grounded = false;
+        pl.jumpsLeft = 1;
+        soundEngine.playBounce();
+        spawnParticles(world, rp.currX + rp.w / 2, rp.currY, 10, '#D97706', 'spark', 150);
+      }
+      continue;
+    }
     if (aabbOverlap(pl.x, pl.y, pl.w, pl.h, s.x, s.y, s.w, s.h)) {
       if (pl.vx > 0) {
         pl.x = s.x - pl.w;
@@ -1223,7 +1235,7 @@ export function stepGameWorld(
         rp.state = 'crumbling';
         rp.timer = 0.22;
       } else if (rp.kind === 'bounce') {
-        pl.vy = (rp.bounceVy ?? -780) * world.gravityDir;
+        pl.vy = -Math.abs(rp.bounceVy ?? 780) * world.gravityDir;
         pl.grounded = false;
         pl.jumpsLeft = 1;
         soundEngine.playBounce();
@@ -1585,7 +1597,7 @@ function stepAIRacers(
         ai.vy = 0;
         ai.grounded = true;
         if (s.refPlatform?.kind === 'bounce') {
-          ai.vy = s.refPlatform.bounceVy ?? -780;
+          ai.vy = -Math.abs(s.refPlatform.bounceVy ?? 780);
           ai.grounded = false;
         }
       }
